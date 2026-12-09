@@ -569,3 +569,10 @@ extern "C" void sim_set_battery(float volt)
 {
     dc_vbat = volt;
 }
+
+// 指定したモーターの前送りの係数を返す(テスト用)
+extern "C" void sim_ff_gains(int motor, float *vel_gain, float *acc_gain)
+{
+    *vel_gain = dcs[motor].ff.vel_gain;
+    *acc_gain = dcs[motor].ff.acc_gain;
+}

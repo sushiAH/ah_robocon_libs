@@ -1,0 +1,14 @@
+.pio/
+.vscode/
+build/
+install/
+log/
+__pycache__/
+*.pyc
+*Zone.Identifier
+tests/dji_sim/sim_test
+tests/pid_tuner/libboard_sim.so
+tests/pid_tuner/result/
+pid_tuner_result/
+tests/dc_pid/vel_pid_test
+tests/system/__pycache__/

@@ -274,13 +274,58 @@ class GainBox(QGroupBox):
         return self.p_spin.value(), self.i_spin.value(), self.d_spin.value()
 
 
+class FeedforwardBox(QGroupBox):
+    applied = Signal()
+    cleared = Signal()
+
+    def __init__(self):
+        """前送り(DC版)の速度・加速度の係数の入力欄と、送る・0にするボタン、最後に送った値の表示を持つグループを作る"""
+        super().__init__("前送り(DC版)")
+        self.vel_spin = make_spin(0.0, GAIN_MAX, 3, " PWM/rps")
+        self.acc_spin = make_spin(0.0, GAIN_MAX, 3, " PWM/(rps/s)")
+        send_button = QPushButton("送る")
+        zero_button = QPushButton("0にする(前送りなし)")
+        self.sent_label = QLabel()
+        self.sent_label.setWordWrap(True)
+        hint = QLabel("位置制御ではプロファイルが0だと前送りは出ません。DJI版には前送りはありません")
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color: #888888; font-size: 11px;")
+        layout = QGridLayout(self)
+        layout.addWidget(QLabel("速度"), 0, 0)
+        layout.addWidget(self.vel_spin, 0, 1)
+        layout.addWidget(QLabel("加速度"), 1, 0)
+        layout.addWidget(self.acc_spin, 1, 1)
+        layout.addWidget(send_button, 2, 0)
+        layout.addWidget(zero_button, 2, 1)
+        layout.addWidget(self.sent_label, 3, 0, 1, 2)
+        layout.addWidget(hint, 4, 0, 1, 2)
+        send_button.clicked.connect(self.applied)
+        zero_button.clicked.connect(self.cleared)
+        self.show_unknown()
+
+    def values(self):
+        """入力中の速度・加速度の前送り係数を返す"""
+        return self.vel_spin.value(), self.acc_spin.value()
+
+    def show_sent(self, vel_gain: float, acc_gain: float):
+        """このGUIから最後に送った前送りの値を表示する"""
+        if vel_gain == 0.0 and acc_gain == 0.0:
+            self.sent_label.setText("最後に送った値: 0(前送りなし)")
+            return
+        self.sent_label.setText(f"最後に送った値: 速度 {vel_gain:g}、加速度 {acc_gain:g}")
+
+    def show_unknown(self):
+        """このGUIからまだ送っていないことを表示する(ESP32には前の値が残っていることがある)"""
+        self.sent_label.setText("最後に送った値: まだ送っていません(ESP32にはリセット前に送られた値が残っていることがあります)")
+
+
 class MotorGui(QMainWindow):
 
     def __init__(self):
         """状態を初期化し、画面を作ってCANに接続する"""
         super().__init__()
         self.setWindowTitle("CAN Motor Control System v3.0")
-        self.resize(1280, 820)
+        self.resize(1280, 960)
         self.bus = None
         self.worker = None
         self.can_id = DEFAULT_CAN_ID
@@ -312,6 +357,7 @@ class MotorGui(QMainWindow):
         left_layout.setContentsMargins(0, 0, 0, 0)
         self.build_config_group(left_layout)
         self.build_gain_groups(left_layout)
+        self.build_ff_group(left_layout)
         self.build_profile_group(left_layout)
         self.build_output_group(left_layout)
         left_layout.addStretch()
@@ -349,6 +395,13 @@ class MotorGui(QMainWindow):
         self.vel_gain_box.applied.connect(self.on_vel_gain_applied)
         parent.addWidget(self.pos_gain_box)
         parent.addWidget(self.vel_gain_box)
+
+    def build_ff_group(self, parent: QVBoxLayout):
+        """前送りの係数の欄を作る"""
+        self.ff_box = FeedforwardBox()
+        self.ff_box.applied.connect(self.on_ff_applied)
+        self.ff_box.cleared.connect(self.on_ff_cleared)
+        parent.addWidget(self.ff_box)
 
     def build_profile_group(self, parent: QVBoxLayout):
         """台形プロファイルの最大速度・最大加速度の入力欄を作る"""
@@ -474,6 +527,7 @@ class MotorGui(QMainWindow):
         if self.worker is not None:
             self.worker.can_id = new_id
         self.clear_history()
+        self.ff_box.show_unknown()
         self.show_status(f"対象を 0x{new_id:03X} に切り替えました")
         self.refresh_controls()
 
@@ -607,6 +661,21 @@ class MotorGui(QMainWindow):
         p_gain, i_gain, d_gain = self.vel_gain_box.values()
         self.send(ahcan.set_vel_pid_gain, [self.can_id, p_gain, i_gain, d_gain])
         self.show_status(f"速度PIDゲインを送信しました P={p_gain} I={i_gain} D={d_gain}")
+
+    def on_ff_applied(self):
+        """入力中の前送りの係数を送信する"""
+        vel_gain, acc_gain = self.ff_box.values()
+        self.send(ahcan.set_ff_gain, [self.can_id, vel_gain, acc_gain])
+        self.ff_box.show_sent(vel_gain, acc_gain)
+        self.show_status(f"前送りを送信しました 速度={vel_gain} 加速度={acc_gain}")
+
+    def on_ff_cleared(self):
+        """前送りの係数を0にして送信する(入力欄も0にする)"""
+        self.ff_box.vel_spin.setValue(0.0)
+        self.ff_box.acc_spin.setValue(0.0)
+        self.send(ahcan.set_ff_gain, [self.can_id, 0.0, 0.0])
+        self.ff_box.show_sent(0.0, 0.0)
+        self.show_status("前送りを0にしました(前送りなし)")
 
     def on_profile_vel_edited(self):
         """プロファイル最大速度を送信する"""

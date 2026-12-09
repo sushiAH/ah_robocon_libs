@@ -783,7 +783,3 @@ git subtree add --prefix=_import/ah_can_libraries_for_esp32 https://github.com/s
 | ライセンス | 決めておく(例:MIT)。今は `package.xml` が `TODO` のまま |
 | 大会ごとのタグ | 大会で使ったコミットにタグを付ける(例:`git tag 2026-kanto`)。後から同じものを再現できる |
 | 解説記事(esa) | 正確な仕様はこのリポジトリの文書に置き、esaは講習・使い方の流れ・トラブル事例にして、ここへリンクする |
-# ah_robocon_libs
-# ah_robocon_libs
-# ah_robocon_libs
-# ah_robocon_libs

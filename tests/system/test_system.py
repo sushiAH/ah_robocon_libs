@@ -494,6 +494,23 @@ def operate_gui(app, gui, board):
     return running, label, stopped, gui.vel_gain_box.i_spin.value()
 
 
+GUI_FF = (201.25, 5.769)
+
+
+def operate_gui_ff(app, gui, board):
+    """前送りの欄に値を入れて「送る」、次に「0にする」を押し、それぞれ模擬ボードの係数を読む"""
+    gui.ff_box.vel_spin.setValue(GUI_FF[0])
+    gui.ff_box.acc_spin.setValue(GUI_FF[1])
+    gui.ff_box.applied.emit()
+    gui_wait(app, 0.3)
+    sent = board.ff_gains(0)
+    sent_text = gui.ff_box.sent_label.text()
+    gui.ff_box.cleared.emit()
+    gui_wait(app, 0.3)
+    cleared = board.ff_gains(0)
+    return sent, sent_text, cleared, gui.ff_box.sent_label.text()
+
+
 def gui_module():
     """CAN調整GUIのモジュールを読み込み、仮想CANを使うように設定して返す"""
     sys.path.insert(0, os.path.join(ROOT, "tools/can_gui"))
@@ -504,7 +521,7 @@ def gui_module():
 
 
 def scenario_gui():
-    """CAN調整GUIを画面なしで動かし、ゲイン・モード・速度指令・Escでの停止が模擬ボードに届くかを確かめる"""
+    """CAN調整GUIを画面なしで動かし、ゲイン・モード・速度指令・Escでの停止・前送りの送信と0にするが模擬ボードに届くかを確かめる"""
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     os.environ["QT_LOGGING_RULES"] = "qt.qpa.*=false"
     try:
@@ -523,13 +540,17 @@ def scenario_gui():
     try:
         gui_wait(app, 0.5)
         running, label, stopped, i_gain = operate_gui(app, gui, board)
+        sent, sent_text, cleared, cleared_text = operate_gui_ff(app, gui, board)
     finally:
         gui.close()
         gui_wait(app, 0.3)
         board.stop()
     print(f"    入れたIゲイン {DC_VEL_GAIN[1]} → GUIに入った値 {i_gain}")
     print(f"    1 rps 指令中の本当の速度 {running:.3f} rps(画面の表示 {label})、Esc後 {stopped:.3f} rps")
-    return abs(running - 1.0) < 0.05 and abs(stopped) < 0.05 and i_gain == DC_VEL_GAIN[1]
+    print(f"    前送りを送る → ボードの係数 {sent[0]:.3f}, {sent[1]:.3f}(画面: {sent_text})")
+    print(f"    0にする → ボードの係数 {cleared[0]:.3f}, {cleared[1]:.3f}(画面: {cleared_text})")
+    ff_ok = abs(sent[0] - GUI_FF[0]) < 1e-3 and abs(sent[1] - GUI_FF[1]) < 1e-3 and cleared == (0.0, 0.0)
+    return abs(running - 1.0) < 0.05 and abs(stopped) < 0.05 and i_gain == DC_VEL_GAIN[1] and ff_ok
 
 
 MIXED_DRIVERS = [0, 0, 1, 1]

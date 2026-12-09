@@ -150,6 +150,14 @@ class FakeBoard(threading.Thread):
                 self.lib.sim_hand_move(motor, delta / steps)
             time.sleep(HAND_STEP_SECONDS)
 
+    def ff_gains(self, motor: int):
+        """指定したモーターの前送りの係数(速度・加速度)を返す"""
+        vel = ctypes.c_float(0.0)
+        acc = ctypes.c_float(0.0)
+        with self.lock:
+            self.lib.sim_ff_gains(motor, ctypes.byref(vel), ctypes.byref(acc))
+        return vel.value, acc.value
+
     def set_battery(self, volt: float):
         """DCモーターの電源電圧[V]を変える"""
         with self.lock:

@@ -1,0 +1,8 @@
+{
+    "folders": [
+        { "name": "dc_motor_ctrl", "path": "apps/dc_motor_ctrl" },
+        { "name": "robomaster_ctrl", "path": "apps/robomaster_ctrl" },
+        { "name": "feedback_s3", "path": "apps/feedback_s3" }
+    ],
+    "settings": {}
+}

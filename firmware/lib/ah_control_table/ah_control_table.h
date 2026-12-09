@@ -1,0 +1,32 @@
+#ifndef AH_CONTROL_TABLE_H
+#define AH_CONTROL_TABLE_H
+
+#include <stdint.h>
+
+enum control_table_addr {
+    OPERATING_MODE_ADDR = 0,
+    GOAL_POS_ADDR = 1,
+    GOAL_VEL_ADDR = 2,
+    GOAL_PWM_ADDR = 3,
+    CURRENT_POS_ADDR = 4,
+    CURRENT_SPEED_ADDR = 5,
+    POS_P_ADDR = 6,
+    POS_I_ADDR = 7,
+    POS_D_ADDR = 8,
+    VEL_P_ADDR = 9,
+    VEL_I_ADDR = 10,
+    VEL_D_ADDR = 11,
+    AIR_ADDR = 12,
+    MOTOR_ROT_DIR_ADDR = 13,
+    MAX_PROFILE_VEL = 14,
+    MAX_PROFILE_ACCEL = 15,
+    FF_VEL_GAIN_ADDR = 16,
+    FF_ACC_GAIN_ADDR = 17,
+    POT_LIMIT_MIN_ADDR = 18,
+    POT_LIMIT_MAX_ADDR = 19,
+    CURRENT_POT_ADDR = 20,
+    ENC_LIMIT_MIN_ADDR = 21,
+    ENC_LIMIT_MAX_ADDR = 22,
+};
+
+#endif

@@ -1,0 +1,15 @@
+services:
+  ros2:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ah_robocon_ros2:humble
+    network_mode: host
+    ipc: host
+    tty: true
+    stdin_open: true
+    devices:
+      - /dev/dynamixel:/dev/dynamixel
+    volumes:
+      - ../ros2:/ros2_ws/src/ah_robocon_libs
+    command: bash

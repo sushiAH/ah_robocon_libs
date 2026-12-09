@@ -753,8 +753,11 @@ PYTHONPATH=ros2/ah_python_lib_ros_pkg python3 tools/can_gui/can_gui.py
 ```bash
 pip3 install -r tools/pid_tuner/requirements.txt
 cd tools/pid_tuner
-PYTHONPATH=../../ros2/ah_python_lib_ros_pkg python3 pid_tuner.py
+PYTHONPATH=../../ros2/ah_python_lib_ros_pkg python3 pid_tuner.py       # 設定値を書き換えて実行
+PYTHONPATH=../../ros2/ah_python_lib_ros_pkg python3 pid_tuner_gui.py   # 画面から設定して実行
 ```
+
+画面版は、設定・実行・中止(Esc)・試験中のグラフ・結果の表示とコード例のコピーができます(CAN調整GUIとは同時に起動しないでください)。
 
 `pid_tuner.py` の先頭の定数を、モーターに合わせてから実行します(全体で30秒〜1分ほど)。
 

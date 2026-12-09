@@ -4,8 +4,9 @@ from dataclasses import dataclass
 from can_io import open_bus, send_gains, stop_motor
 from experiment import run_open_loop_step, run_position_verify, run_velocity_verify
 from identify import identify_step
+from progress import CANCEL_EVENT, PROGRESS, TuningCancelled, reset_progress
 from range_flow import tune_in_range
-from range_motion import RangeSafetyError
+from range_motion import RangeSafetyError, brake
 from range_setup import check_range_config, prompt_hand_move
 from refine import search_position, search_velocity
 from report import (calc_metrics, gain_lines, metrics_lines, model_lines, plot_closed_loop, plot_open_loop,
@@ -143,6 +144,7 @@ def uses_range(cfg: TunerConfig):
 
 def identify_motor(bus, cfg: TunerConfig, lines: list):
     """開ループのステップ応答を測り、モデルを同定する(エンコーダーの機構用)"""
+    PROGRESS.set_stage("同定(開ループのステップ)")
     rec = run_open_loop_step(bus, cfg)
     save_csv(rec, cfg.output_dir)
     if rec.aborted:
@@ -162,6 +164,7 @@ def save_result_rec(rec, unit: str, cfg: TunerConfig):
 
 def refine_gains(bus, cfg: TunerConfig, model, lines: list):
     """速度、位置の順にλの候補を実機で試して評価値が最小のゲインを選び、最後に速度を前送りありで測り直す"""
+    PROGRESS.set_stage("自動調整(候補を試す)")
     vel_best, vel_trials = search_velocity(bus, cfg, model)
     lines.extend(trial_lines("速度ループ(前送りなしで比較)", vel_trials, vel_best))
     if vel_best.gains.pos_kp <= 0.0:
@@ -177,6 +180,7 @@ def refine_gains(bus, cfg: TunerConfig, model, lines: list):
 
 def verify_gains(bus, cfg: TunerConfig, gains):
     """求めたゲインで速度と位置のステップ応答を1回ずつ測る"""
+    PROGRESS.set_stage("確認")
     vel_rec = run_velocity_verify(bus, cfg, gains)
     save_result_rec(vel_rec, "velocity [rps]", cfg)
     vel_metrics = calc_metrics(vel_rec, cfg.verify_vel)
@@ -218,14 +222,26 @@ def tune_by_range(bus, cfg: TunerConfig, hand_move_func, lines: list):
     return model, gains, vel_metrics, pos_metrics, []
 
 
-def run_tuning(cfg: TunerConfig, hand_move_func=None):
-    """同定・ゲインの計算と自動調整・確認を順に行い、選んだゲインをモーターに設定する(hand_move_func は手で動かす待ち)"""
+def brake_after_cancel(bus, cfg: TunerConfig):
+    """中止したとき、停止モードの前にブレーキをかける(DJIは停止モードだと惰性で回り続けるため。もう一度中止されたら、すぐ停止モードにする)"""
+    CANCEL_EVENT.clear()
+    try:
+        brake(bus, cfg)
+    except (TuningCancelled, KeyboardInterrupt):
+        return
+
+
+def run_tuning(cfg: TunerConfig, hand_move_func=None, lines: list = None):
+    """同定・ゲインの計算と自動調整・確認を順に行い、選んだゲインをモーターに設定する(hand_move_func は手で動かす待ち、lines は結果の行を足していくリスト)"""
     check_config(cfg)
+    reset_progress()
     if hand_move_func is None:
         hand_move_func = prompt_hand_move
+    if lines is None:
+        lines = []
     os.makedirs(cfg.output_dir, exist_ok=True)
     bus = open_bus(cfg.can_interface, cfg.can_channel)
-    lines = [f"モーター {cfg.can_id:#05x}({cfg.motor_type}、位置センサー {cfg.position_sensor})"]
+    lines.append(f"モーター {cfg.can_id:#05x}({cfg.motor_type}、位置センサー {cfg.position_sensor})")
     try:
         model, gains, vel_metrics, pos_metrics, code = tune_by_range(bus, cfg, hand_move_func, lines)
         add_result_lines(cfg, gains, (vel_metrics, pos_metrics), code, lines)
@@ -235,9 +251,20 @@ def run_tuning(cfg: TunerConfig, hand_move_func=None):
         lines.append("[中止] " + str(err))
         save_summary(lines, cfg.output_dir)
         raise
+    except TuningCancelled as err:
+        brake_after_cancel(bus, cfg)
+        lines.append("[中止] " + str(err))
+        save_summary(lines, cfg.output_dir)
+        raise
+    except KeyboardInterrupt:
+        brake_after_cancel(bus, cfg)
+        lines.append("[中止] Ctrl+C で止めました")
+        save_summary(lines, cfg.output_dir)
+        raise
     finally:
         stop_motor(bus, cfg.can_id)
         bus.shutdown()
+        PROGRESS.set_stage("終了")
     save_summary(lines, cfg.output_dir)
     return model, gains, (vel_metrics, pos_metrics)
 

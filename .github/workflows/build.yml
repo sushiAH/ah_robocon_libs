@@ -1,0 +1,96 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [dc_motor_ctrl, robomaster_ctrl, feedback_s3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install PlatformIO
+        run: pip install platformio
+      - name: Build ${{ matrix.app }}
+        run: pio run -d firmware/apps/${{ matrix.app }}
+
+  ros2:
+    runs-on: ubuntu-latest
+    container: ros:humble-ros-base
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          apt-get update
+          apt-get install -y python3-pip
+          pip3 install python-can
+          rosdep update
+          rosdep install --from-paths ros2 --ignore-src -y
+      - name: colcon build
+        run: |
+          source /opt/ros/humble/setup.bash
+          colcon build --base-paths ros2
+
+  dji_sim:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: DJI motor simulation test
+        run: ./tests/dji_sim/run.sh
+
+  dc_pid:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: DC velocity PID test
+        run: ./tests/dc_pid/run.sh
+
+  pid_tuner:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: pip install -r tools/pid_tuner/requirements.txt
+      - name: Install Qt runtime libraries (GUI tests run offscreen)
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+      - name: PID tuner simulation test
+        run: ./tests/pid_tuner/run.sh
+
+  system:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: pip install -r tools/pid_tuner/requirements.txt dynamixel-sdk pyserial
+      - name: Install Qt runtime libraries (GUI tests run offscreen)
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+      - name: System test (virtual CAN + simulated boards)
+        run: ./tests/system/run.sh
+
+  can_resend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: pip install python-can numpy
+      - name: CAN resend test (virtual CAN)
+        run: ./tests/can_resend/run.sh

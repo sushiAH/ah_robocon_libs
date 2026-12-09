@@ -39,6 +39,8 @@ DCモーター版(`ah_esp32_can` + `ah_pid_esp`)とDJI版(`ah_esp32_25625` + `ah
 | `range_motion.py` | 範囲を決めた調整で使う動かし方(センサーの読み、停止モードを使わないブレーキ、小さい入力での移動) |
 | `range_setup.py` | 範囲の設定の確認、最初の停止と手で動かす待ち、範囲の計画、方向合わせ、ファームウェアの範囲制限 |
 | `range_flow.py` | 範囲を決めた調整の流れ(範囲の中での同定・試験・確認) |
+| `progress.py` | 段階と記録中のデータの受け渡し、中止の要求と確認 |
+| `pid_tuner_gui.py`、`gui_fields.py` | 画面版(使い方は `tools/pid_tuner/README.md` の5.5) |
 | `report.py` | CSV・グラフ・文章の出力と、ステップ応答の評価 |
 | `requirements.txt` | `python-can`、`numpy`、`matplotlib` |
 

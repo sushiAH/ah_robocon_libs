@@ -3,6 +3,7 @@ import time
 from ah_python_lib import ah_python_can as ahcan
 from can_io import CURRENT_POS_ADDR, read_value, stop_motor
 from experiment import MODE_SWITCH_WAIT
+from progress import PROGRESS, check_cancel
 from range_motion import (DJI_BRAKE_VEL_GAINS, RangePlan, RangeSafetyError, brake, check_planned, drive, is_dji,
                           read_position, sensor_addr, start_drive)
 
@@ -79,6 +80,7 @@ def set_pot_limit_first(bus, cfg, lines: list):
 
 def start_session(bus, cfg, hand_move_func, lines: list):
     """最初に1回だけ停止して原点を決め、力を入れないモードで手で動かしてもらい、範囲の計画と今の位置を返す"""
+    PROGRESS.set_stage("最初の停止と、手で動かす待ち")
     stop_motor(bus, cfg.can_id)
     ahcan.set_motor_rot_dir(cfg.can_id, 0, bus)
     if is_dji(cfg):
@@ -104,6 +106,7 @@ def drive_probe(bus, cfg, plan: RangePlan, start: float):
     begin = time.monotonic()
     pos = start
     while abs(pos - start) < PROBE_MIN_MOVE and time.monotonic() - begin < PROBE_TIMEOUT:
+        check_cancel()
         drive(bus, cfg, 1.0)
         value = read_value(bus, cfg.can_id, plan.addr, cfg.read_timeout)
         if value is not None:
@@ -138,6 +141,7 @@ def check_probe(start: float, end: float, enc_move: float):
 
 def align_direction(bus, cfg, plan: RangePlan, start: float, lines: list):
     """正の入力でセンサーの値が増えるかを確かめ、逆ならDCモーターの回転方向を反転して確かめ直し、ポテンショ/エンコーダーの比を返す"""
+    PROGRESS.set_stage("方向合わせ")
     end, enc_move, speed = probe(bus, cfg, plan, start)
     check_probe(start, end, enc_move)
     if end < start:

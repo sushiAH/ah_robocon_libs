@@ -5,6 +5,7 @@ import numpy as np
 
 from ah_python_lib import ah_python_can as ahcan
 from can_io import CURRENT_POS_ADDR, CURRENT_VEL_ADDR, read_value, send_gains, stop_motor
+from progress import PROGRESS, check_cancel
 
 SETTLE_BEFORE_TEST = 0.3
 MODE_SWITCH_WAIT = 0.05
@@ -99,7 +100,9 @@ def record_segment(bus, cfg, rec: Record, send_func, command: float, addr: int, 
     start = time.monotonic()
     next_resend = start
     next_sample = start
+    PROGRESS.set_record(rec, addr)
     while time.monotonic() - start < duration:
+        check_cancel()
         if time.monotonic() >= next_resend:
             send_func(cfg.can_id, command, bus)
             next_resend += cfg.resend_period
@@ -119,6 +122,7 @@ def wait_until_still(bus, cfg, send_func, command: float):
     start = time.monotonic()
     still = 0
     while still < STILL_COUNT and time.monotonic() - start < BRAKE_TIMEOUT:
+        check_cancel()
         send_func(cfg.can_id, command, bus)
         value = read_value(bus, cfg.can_id, CURRENT_VEL_ADDR, cfg.read_timeout)
         still += 1

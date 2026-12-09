@@ -289,6 +289,7 @@ ah_ros2_dynamixel ────────────────────�
 | `tools/pid_tuner/requirements.txt` | ゲイン同定ツールのPythonパッケージ |
 | `tools/pid_tuner/README.md` | ゲイン同定ツールの使い方の手引き(内部の動きつき) |
 | `tools/pid_tuner/feedforward.md` | 前送り(フィードフォワード)の仕様・パラメータ・使い方 |
+| `tools/pid_tuner/pid_tuner_gui.py` | ゲイン同定ツールの画面版(CAN調整GUIとは同時に起動しない) |
 | `docker/Dockerfile` | Raspberry Pi で使うROS 2 Humbleの環境 |
 | `scripts/` | CANの通信速度・自動復帰、U2D2の設定 |
 

@@ -1,3 +1,6 @@
 python-can
 numpy
 matplotlib
+# 画面版(pid_tuner_gui.py)を使うときだけ必要
+PySide6
+pyqtgraph

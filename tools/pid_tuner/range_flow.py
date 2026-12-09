@@ -6,6 +6,7 @@ from can_io import CURRENT_POS_ADDR, CURRENT_VEL_ADDR, read_value, send_gains, s
 from experiment import MODE_SWITCH_WAIT, RangeWatch, Record, record_open_loop, record_segment
 from identify import identify_step
 from range_motion import RangePlan, RangeSafetyError, brake, is_dji, move_to, read_position
+from progress import PROGRESS
 from range_setup import PROBE_MIN_MOVE, align_direction, set_firmware_limit, start_session
 from refine import Trial, calc_cost, pick_best, without_feedforward
 from report import calc_metrics, model_lines, plot_closed_loop, plot_open_loop, save_csv, trial_lines
@@ -58,6 +59,7 @@ def run_identify_step(bus, cfg, plan: RangePlan, ratio: float, start: float):
 
 def identify_in_range(bus, cfg, plan: RangePlan, ratio: float, lines: list):
     """同定で動かす区間が範囲の中央に来る位置まで動かしてから、正の向きのステップ応答でモデルを同定する"""
+    PROGRESS.set_stage("同定(開ループのステップ)")
     low, high = plan.planned()
     travel = identify_travel(plan, cfg)
     start = move_to(bus, cfg, plan, (low + high) / 2.0 - travel / 2.0)
@@ -122,6 +124,7 @@ def search_velocity_in_range(bus, cfg, plan: RangePlan, model, lines: list):
     """DJIで範囲に収まるときだけ、速度ループのλの候補を穏やかな順に試す(DCは位置制御に速度PIDを使わないので試さない)"""
     if not is_dji(cfg) or not cfg.auto_refine:
         return None, []
+    PROGRESS.set_stage("速度ループの試験")
     trials = []
     for lam in sorted(cfg.vel_lambda_candidates, reverse=True):
         sign, need = velocity_room(plan, cfg, read_position(bus, cfg, plan.addr))
@@ -202,6 +205,7 @@ def position_trial(bus, cfg, plan: RangePlan, gains, lam: float, goal: float, na
 
 def search_position_in_range(bus, cfg, plan: RangePlan, model, vel_lam: float, lams: list, lines: list):
     """位置制御に1回だけ入り、穏やかな候補から順に向きを交互にして試す。範囲に近づいたらブレーキで止めてやめる"""
+    PROGRESS.set_stage("位置ループの試験")
     step = calc_step(plan, cfg)
     enter_position_mode(bus, cfg, plan)
     direction = 1.0
@@ -221,6 +225,7 @@ def search_position_in_range(bus, cfg, plan: RangePlan, model, vel_lam: float, l
 
 def verify_in_range(bus, cfg, plan: RangePlan, best, step: float):
     """選んだゲインで、もう一度位置のステップ応答を測って評価する(位置制御モードのまま)"""
+    PROGRESS.set_stage("確認")
     goal, _ = next_goal(read_position(bus, cfg, plan.addr), 1.0, step, plan)
     trial = position_trial(bus, cfg, plan, best.gains, best.lam, goal, "verify_position")
     save_csv(trial.rec, cfg.output_dir)

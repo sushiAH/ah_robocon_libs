@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from ah_python_lib import ah_python_can as ahcan
 from can_io import CURRENT_POS_ADDR, CURRENT_POT_ADDR, read_average, read_value
 from experiment import MODE_SWITCH_WAIT, wait_until_still
+from progress import check_cancel
 
 POSITION_READ_COUNT = 5
 MOVE_TOLERANCE = 5.0
@@ -101,6 +102,7 @@ def drive_until(bus, cfg, plan: RangePlan, sign: float, stop_at: float, timeout:
     begin = time.monotonic()
     pos = None
     while time.monotonic() - begin < timeout:
+        check_cancel()
         drive(bus, cfg, sign)
         value = read_value(bus, cfg.can_id, plan.addr, cfg.read_timeout)
         if value is not None:
